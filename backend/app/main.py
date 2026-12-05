@@ -1,7 +1,10 @@
 import sqlite3
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI
+from pathlib import Path
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import get_db, init_db
@@ -10,6 +13,8 @@ from app.routers.games import router as games_router
 from app.routers.prices import router as prices_router
 from app.routers.search import router as search_router
 from app.schemas import HealthResponse, StatsResponse, StorefrontOut
+
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 
 @asynccontextmanager
@@ -20,13 +25,18 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="ZeBacklog Local API",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -92,3 +102,23 @@ def list_storefronts(db: sqlite3.Connection = Depends(get_db)) -> list[Storefron
         )
         for r in rows
     ]
+
+
+if (FRONTEND_DIST / "index.html").is_file():
+    assets_dir = FRONTEND_DIST / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+    dist_root = FRONTEND_DIST.resolve()
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_frontend(full_path: str) -> FileResponse:
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found")
+
+        if full_path:
+            candidate = (dist_root / full_path).resolve()
+            if candidate.is_relative_to(dist_root) and candidate.is_file():
+                return FileResponse(candidate)
+
+        return FileResponse(dist_root / "index.html")
