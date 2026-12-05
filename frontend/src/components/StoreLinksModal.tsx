@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Game, Storefront } from '../types/backlog';
 
 interface StoreLinksModalProps {
@@ -20,20 +20,20 @@ export function StoreLinksModal({
 }: StoreLinksModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const consoleStorefronts = storefronts.filter((sf) => sf.platform_family === 'console');
+  const consoleStorefronts = useMemo(
+    () => storefronts.filter((sf) => sf.platform_family === 'console'),
+    [storefronts]
+  );
 
-  const [urls, setUrls] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (game) {
-      const initial: Record<string, string> = {};
-      for (const sf of consoleStorefronts) {
-        initial[sf.code] = game.prices[sf.code]?.store_url ?? '';
-      }
-      setUrls(initial);
+  const [urls, setUrls] = useState<Record<string, string>>(() => {
+    if (!game) return {};
+    const initial: Record<string, string> = {};
+    for (const sf of consoleStorefronts) {
+      initial[sf.code] = game.prices[sf.code]?.store_url ?? '';
     }
-  }, [game]);
+    return initial;
+  });
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -93,21 +93,25 @@ export function StoreLinksModal({
         if (dialogRef.current) dialogRef.current.returnValue = '';
         onClose();
       }}
-      className="m-auto w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl"
+      className="m-auto w-full max-w-xl rounded-2xl border border-zinc-800 bg-[#121215] p-0 text-zinc-100 shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+      <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
         <div>
-          <h1 id={titleId} className="text-base font-semibold text-white">
-            Console Store URLs {game ? `— ${game.title}` : ''}
+          <h1
+            id={titleId}
+            className="text-base font-semibold text-white"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Store URLs {game ? `— ${game.title}` : ''}
           </h1>
-          <p className="text-xs text-slate-400">
-            Optional direct product URLs for Playwright scrapers (leave blank to auto-search by title)
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Optional direct console product URLs (leave blank to auto-search by title)
           </p>
         </div>
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
-          className="rounded-lg px-2.5 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
+          className="ui-btn rounded-lg border border-zinc-800 bg-[#18181c] px-3 py-1.5 text-xs text-zinc-300 hover:border-zinc-700 hover:text-white"
         >
           Close
         </button>
@@ -115,8 +119,8 @@ export function StoreLinksModal({
 
       <form onSubmit={(e) => void handleSubmit(e, false)} className="space-y-4 p-6">
         {consoleStorefronts.map((sf) => (
-          <div key={sf.id} className="space-y-1">
-            <label htmlFor={`url-${sf.code}`} className="block text-xs font-medium text-slate-300">
+          <div key={sf.id} className="space-y-1.5">
+            <label htmlFor={`url-${sf.code}`} className="block text-xs font-medium text-zinc-400">
               {sf.display_name}
             </label>
             <input
@@ -124,17 +128,17 @@ export function StoreLinksModal({
               type="url"
               value={urls[sf.code] ?? ''}
               onChange={(e) => setUrls((prev) => ({ ...prev, [sf.code]: e.target.value }))}
-              placeholder={`https://... (${sf.display_name} product URL)`}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              placeholder={`https://... (${sf.display_name})`}
+              className="w-full rounded-xl border border-zinc-800 bg-[#0b0b0d] px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:border-zinc-600 focus:outline-none"
             />
           </div>
         ))}
 
-        <div className="flex flex-wrap justify-end gap-2 pt-2">
+        <div className="flex flex-wrap justify-end gap-3 pt-3">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+            className="ui-btn rounded-xl border border-zinc-700 bg-[#18181c] px-4 py-2 text-xs font-medium text-zinc-200 hover:border-zinc-600 hover:text-white"
           >
             Save Links
           </button>
@@ -142,9 +146,9 @@ export function StoreLinksModal({
             type="button"
             disabled={saving}
             onClick={(e) => void handleSubmit(e, true)}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="ui-btn-primary rounded-xl bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-500"
           >
-            {saving ? 'Scraping Console Stores...' : 'Save & Scrape Console Prices'}
+            {saving ? 'Scraping...' : 'Save & Fetch Console'}
           </button>
         </div>
       </form>

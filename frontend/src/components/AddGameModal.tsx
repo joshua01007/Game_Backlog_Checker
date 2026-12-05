@@ -61,7 +61,51 @@ export function AddGameModal({
     return () => dialog.removeEventListener('click', onClick);
   }, []);
 
-  async function handleSearch(e: FormEvent) {
+  function handleQueryChange(nextValue: string) {
+    setQuery(nextValue);
+    const trimmed = nextValue.trim();
+    if (!trimmed) {
+      setResults([]);
+      setSearchSource(null);
+      setSearchError(null);
+      setSearching(false);
+    } else {
+      setSearching(true);
+      setSearchError(null);
+    }
+  }
+
+  // Live debounced search for every character or word added/removed
+  useEffect(() => {
+    if (!open) return;
+    const trimmed = query.trim();
+    if (!trimmed) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await api.searchGames(trimmed, controller.signal);
+        if (!controller.signal.aborted) {
+          setResults(data.results);
+          setSearchSource(data.source);
+          setSearching(false);
+        }
+      } catch (err) {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        setSearchError(err instanceof Error ? err.message : 'Search failed');
+        setSearching(false);
+      }
+    }, 220);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, query]);
+
+  async function handleFormSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = query.trim();
     if (!trimmed) return;
@@ -137,60 +181,69 @@ export function AddGameModal({
         if (dialogRef.current) dialogRef.current.returnValue = '';
         onClose();
       }}
-      className="m-auto w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl"
+      className="m-auto w-full max-w-2xl rounded-2xl border border-zinc-800 bg-[#121215] p-0 text-zinc-100 shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+      <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
         <div>
-          <h1 id={titleId} className="text-lg font-semibold text-white">
-            Add Game to Backlog
+          <h1
+            id={titleId}
+            className="text-lg font-semibold text-white"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Add Title
           </h1>
-          <p className="text-xs text-slate-400">
-            Search {rawgConfigured ? 'RAWG' : 'CheapShark (add RAWG_API_KEY in backend/.env for higher-res cover art)'} and auto-fetch PC storefront prices
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Live {rawgConfigured ? 'RAWG' : 'CheapShark'} lookup — results update automatically as you type
           </p>
         </div>
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close modal"
-          className="rounded-lg px-2.5 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
+          className="ui-btn rounded-lg border border-zinc-800 bg-[#18181c] px-3 py-1.5 text-xs text-zinc-300 hover:border-zinc-700 hover:text-white"
         >
           Close
         </button>
       </div>
 
       <div className="space-y-4 p-6">
-        <form onSubmit={handleSearch} className="flex gap-2">
+        <form onSubmit={handleFormSubmit} className="relative flex items-center gap-3">
           <label htmlFor="game-search-input" className="sr-only">
             Search game title
           </label>
-          <input
-            id="game-search-input"
-            type="search"
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by title (e.g. Elden Ring, Hollow Knight, Hades)..."
-            className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={searching}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
-          >
-            {searching ? 'Searching...' : 'Search'}
-          </button>
+          <div className="relative flex-1">
+            <input
+              id="game-search-input"
+              type="search"
+              autoFocus
+              value={query}
+              onChange={(e) => handleQueryChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) {
+                  e.preventDefault();
+                }
+              }}
+              placeholder="Start typing a title (e.g. Elden Ring, Hades, Wolverine)..."
+              className="w-full rounded-xl border border-zinc-800 bg-[#0b0b0d] px-4 py-2.5 pr-20 text-sm text-white placeholder-zinc-600 transition focus:border-zinc-600 focus:outline-none"
+            />
+            {searching && (
+              <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 font-mono text-[11px] text-emerald-400">
+                Searching...
+              </span>
+            )}
+          </div>
         </form>
 
-        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 text-xs">
-          <div className="flex items-center gap-2">
-            <label htmlFor="modal-initial-status" className="text-slate-400">
-              Initial Status:
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-zinc-800/80 bg-[#0e0e11] px-4 py-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <label htmlFor="modal-initial-status" className="text-zinc-500">
+              Status
             </label>
             <select
               id="modal-initial-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as GameStatus)}
-              className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200 focus:border-indigo-500 focus:outline-none"
+              className="rounded-lg border border-zinc-800 bg-[#16161a] px-2.5 py-1 text-zinc-200 focus:border-zinc-600 focus:outline-none"
             >
               <option value="backlog">Backlog</option>
               <option value="playing">Playing</option>
@@ -199,8 +252,8 @@ export function AddGameModal({
           </div>
 
           {categories.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-slate-400">Categories:</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-zinc-500">Collections</span>
               {categories.map((cat) => {
                 const active = selectedCategories.includes(cat.id);
                 return (
@@ -208,10 +261,10 @@ export function AddGameModal({
                     key={cat.id}
                     type="button"
                     onClick={() => toggleCategory(cat.id)}
-                    className={`rounded-full px-2.5 py-0.5 text-xs transition ${
+                    className={`ui-chip rounded-full border px-3 py-1 text-xs ${
                       active
-                        ? 'bg-indigo-600 text-white'
-                        : 'border border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
+                        ? 'ui-btn-active border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                        : 'border-zinc-800 bg-[#16161a] text-zinc-400 hover:border-zinc-700 hover:text-zinc-100'
                     }`}
                   >
                     {cat.name}
@@ -223,34 +276,47 @@ export function AddGameModal({
         </div>
 
         {searchError && (
-          <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-500/35 bg-rose-950/35 px-3.5 py-2.5 text-xs text-rose-200"
+          >
             {searchError}
           </div>
         )}
 
-        <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+        <div
+          className={`max-h-80 space-y-2.5 overflow-y-auto pr-1 transition-opacity duration-150 ${
+            searching && results.length > 0 ? 'opacity-55' : 'opacity-100'
+          }`}
+        >
+          {!query.trim() && (
+            <p className="py-6 text-center text-xs text-zinc-600">
+              Type any letter or title above to view matching games in real time.
+            </p>
+          )}
+
           {results.map((item) => (
             <div
               key={`${item.metadata_source}-${item.external_id}`}
-              className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/70 p-2.5"
+              className="flex items-center justify-between gap-4 rounded-xl border border-zinc-800/80 bg-[#0d0d10] p-3 transition hover:border-zinc-700"
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3.5">
                 {item.cover_url ? (
                   <img
                     src={item.cover_url}
                     alt=""
-                    className="h-12 w-20 shrink-0 rounded object-cover bg-slate-800"
+                    className="h-12 w-20 shrink-0 rounded-lg bg-zinc-900 object-cover"
                   />
                 ) : (
-                  <div className="flex h-12 w-20 shrink-0 items-center justify-center rounded bg-slate-800 text-[10px] text-slate-500">
-                    No cover
+                  <div className="flex h-12 w-20 shrink-0 items-center justify-center rounded-lg bg-zinc-900 font-mono text-[10px] text-zinc-600">
+                    N/A
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-white">{item.title}</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="truncate text-sm font-medium text-zinc-100">{item.title}</p>
+                  <p className="mt-0.5 text-xs text-zinc-500">
                     {item.release_year ? `${item.release_year} • ` : ''}
-                    Source: {searchSource === 'rawg' ? 'RAWG' : 'CheapShark'}
+                    {searchSource === 'rawg' ? 'RAWG' : 'CheapShark'}
                   </p>
                 </div>
               </div>
@@ -258,23 +324,29 @@ export function AddGameModal({
                 type="button"
                 disabled={addingKey !== null}
                 onClick={() => void handlePickResult(item)}
-                className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                className="ui-btn-primary shrink-0 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-500"
               >
-                {addingKey === item.external_id ? 'Adding...' : 'Add & Fetch Prices'}
+                {addingKey === item.external_id ? 'Adding...' : 'Add'}
               </button>
             </div>
           ))}
 
-          {!searching && query.trim() && (
-            <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-700 px-3 py-2.5 text-xs text-slate-400">
-              <span>Want to add &ldquo;{query.trim()}&rdquo; manually without selecting a search match?</span>
+          {!searching && query.trim() && results.length === 0 && !searchError && (
+            <p className="py-3 text-center text-xs text-zinc-500">
+              No search matches found for &ldquo;{query.trim()}&rdquo;.
+            </p>
+          )}
+
+          {query.trim() && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-zinc-800 px-4 py-3 text-xs text-zinc-500">
+              <span className="truncate">Add &ldquo;{query.trim()}&rdquo; as a custom title</span>
               <button
                 type="button"
                 disabled={addingKey !== null}
                 onClick={() => void handleManualAdd()}
-                className="rounded-md border border-slate-600 px-2.5 py-1 text-slate-200 hover:bg-slate-800"
+                className="ui-btn shrink-0 rounded-lg border border-zinc-700 bg-[#18181c] px-3 py-1.5 text-zinc-200 hover:border-zinc-600 hover:text-white"
               >
-                {addingKey === 'manual' ? 'Adding...' : 'Add Manually'}
+                {addingKey === 'manual' ? 'Adding...' : 'Add Custom'}
               </button>
             </div>
           )}

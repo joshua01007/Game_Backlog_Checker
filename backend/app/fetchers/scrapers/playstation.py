@@ -8,6 +8,7 @@ from app.fetchers.scrapers.base_playwright import (
     compute_discount,
     extract_json_ld_offer,
     extract_meta_price,
+    extract_prices_from_card_text,
     looks_like_challenge,
     parse_usd_cents,
 )
@@ -19,16 +20,13 @@ class PlayStationScraper(BasePlaywrightScraper):
 
     storefront_code = "playstation"
 
-    def _resolve_url(self, page: Page, title: str, store_url: str | None) -> str | None:
-        if store_url:
-            return store_url
-
+    def _search_card(self, page: Page, title: str) -> tuple[str, str] | None:
         search_url = f"https://store.playstation.com/en-us/search/{quote(clean_search_query(title))}"
         page.goto(search_url, wait_until="domcontentloaded", timeout=18000)
         try:
             page.wait_for_selector(
                 'a[href*="/en-us/product/"], a[href*="/en-us/concept/"]',
-                timeout=8000,
+                timeout=9000,
             )
         except Exception:
             pass
@@ -41,34 +39,52 @@ class PlayStationScraper(BasePlaywrightScraper):
             """els => els.slice(0, 20).map(e => ({
                 href: e.getAttribute("href") || "",
                 text: (e.innerText || "").trim(),
-                aria: e.getAttribute("aria-label") || ""
+                aria: e.getAttribute("aria-label") || "",
+                cardText: ((e.closest("li") && e.closest("li").innerText) || e.innerText || "").trim()
             }))""",
         )
         raw_items.sort(key=lambda item: 0 if "/en-us/product/" in item["href"] else 1)
 
-        candidates: list[tuple[str, str]] = []
+        candidates: list[tuple[str, tuple[str, str]]] = []
         for item in raw_items:
             href = item["href"]
             card_title = item["aria"] or (item["text"].splitlines()[0] if item["text"] else "")
+            if not card_title and item["cardText"]:
+                card_title = item["cardText"].splitlines()[0].strip()
             if not href or not card_title:
                 continue
             full_url = href if href.startswith("http") else f"https://store.playstation.com{href}"
-            candidates.append((card_title, full_url))
+            candidates.append((card_title, (full_url, item["cardText"])))
 
         matched = pick_best_title_match(title, candidates)
         return matched.item if matched else None
 
     def scrape_page(self, page: Page, title: str, store_url: str | None) -> PriceQuote:
         is_custom = bool(store_url)
-        target_url = self._resolve_url(page, title, store_url)
-        if not target_url:
-            return PriceQuote(
-                storefront_code=self.storefront_code,
-                current_price_cents=None,
-                store_url=None,
-                error="No matching PlayStation Store product found",
-            )
+        target_url = store_url
 
+        if not is_custom:
+            card = self._search_card(page, title)
+            if not card:
+                return PriceQuote(
+                    storefront_code=self.storefront_code,
+                    current_price_cents=None,
+                    store_url=None,
+                    error=None,
+                )
+            target_url, card_text = card
+            card_current, card_regular = extract_prices_from_card_text(card_text)
+            if card_current is not None:
+                return PriceQuote(
+                    storefront_code=self.storefront_code,
+                    current_price_cents=card_current,
+                    regular_price_cents=card_regular or card_current,
+                    currency="USD",
+                    discount_percent=compute_discount(card_current, card_regular),
+                    store_url=target_url,
+                )
+
+        assert target_url is not None
         page.goto(target_url, wait_until="domcontentloaded", timeout=18000)
         try:
             page.wait_for_selector(
@@ -93,7 +109,7 @@ class PlayStationScraper(BasePlaywrightScraper):
                     storefront_code=self.storefront_code,
                     current_price_cents=None,
                     store_url=None,
-                    error="No matching PlayStation Store product found",
+                    error=None,
                 )
 
         current_cents, regular_cents, currency = extract_json_ld_offer(page)
@@ -130,5 +146,5 @@ class PlayStationScraper(BasePlaywrightScraper):
             currency=currency,
             discount_percent=compute_discount(current_cents, regular_cents),
             store_url=target_url,
-            error=None if current_cents is not None else "Price element not detected on page",
+            error=None,
         )

@@ -124,7 +124,7 @@ class CheapSharkFetcher(BasePriceFetcher):
                     current_price_cents=None,
                     store_url=None,
                     external_game_key=None,
-                    error="No matching title found on CheapShark",
+                    error=None,
                 )
                 for code in ("steam", "epic", "gog")
             ]

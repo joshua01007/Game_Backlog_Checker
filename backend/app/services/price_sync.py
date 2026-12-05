@@ -63,14 +63,14 @@ class PriceSyncService:
                         context, title=title, store_url=custom_url
                     )
                     if idx + 1 < len(jobs):
-                        # Reset hash SPA state cleanly (especially Nintendo #q=...) & stay polite
+                        # Reset hash SPA state cleanly (especially Nintendo #q=...) & pace PS Store requests
                         if code == "nintendo":
                             page = context.new_page()
                             try:
                                 page.goto("about:blank")
                             finally:
                                 page.close()
-                        time.sleep(0.35)
+                        time.sleep(1.2 if code == "playstation" else 0.35)
             finally:
                 context.close()
                 browser.close()

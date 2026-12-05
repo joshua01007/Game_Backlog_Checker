@@ -96,8 +96,8 @@ export const api = {
       method: 'DELETE',
     }),
 
-  searchGames: (query: string) =>
-    request<SearchResponse>(`/api/search?q=${encodeURIComponent(query)}`),
+  searchGames: (query: string, signal?: AbortSignal) =>
+    request<SearchResponse>(`/api/search?q=${encodeURIComponent(query)}`, { signal }),
 
   refreshPrices: (gameId?: number, includeConsole = false) =>
     request<PriceRefreshResponse>('/api/prices/refresh', {

@@ -23,21 +23,37 @@ interface BacklogTableProps {
 
 const titleCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
+const SHORT_STORE_LABELS: Record<string, string> = {
+  steam: 'Steam',
+  epic: 'Epic',
+  gog: 'GOG',
+  playstation: 'PS Store',
+  xbox: 'Xbox',
+  nintendo: 'eShop',
+};
+
 function formatPrice(cents: number | null | undefined): string {
-  if (cents == null) return '—';
+  if (cents == null) return 'N/A';
+  if (cents === 0) return 'Free';
   return `$${(cents / 100).toFixed(2)}`;
+}
+
+function getGenuineError(fetchError: string | null | undefined): string | null {
+  if (!fetchError) return null;
+  if (fetchError.startsWith('No matching ')) return null;
+  return fetchError;
 }
 
 function SortIndicator({ active, direction }: { active: boolean; direction: SortDirection }) {
   if (!active) {
     return (
-      <span aria-hidden="true" className="ml-1 text-[10px] text-slate-600">
+      <span aria-hidden="true" className="ml-1.5 text-[10px] text-zinc-600">
         ↕
       </span>
     );
   }
   return (
-    <span aria-hidden="true" className="ml-1 text-[10px] text-indigo-400">
+    <span aria-hidden="true" className="ml-1.5 text-[10px] text-emerald-400">
       {direction === 'ascending' ? '▲' : '▼'}
     </span>
   );
@@ -64,7 +80,7 @@ export function BacklogTable({
     setSort((prev) => {
       const nextDirection: SortDirection =
         prev.key === key && prev.direction === 'ascending' ? 'descending' : 'ascending';
-      setSortAnnouncement(`Sorted by ${label}, ${nextDirection}, ${games.length} games`);
+      setSortAnnouncement(`Sorted by ${label}, ${nextDirection}, ${games.length} titles`);
       return { key, direction: nextDirection };
     });
   }
@@ -114,7 +130,7 @@ export function BacklogTable({
   }
 
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/70">
+    <section className="rounded-2xl border border-zinc-800/80 bg-[#111114]">
       <div role="status" className="sr-only-status">
         {sortAnnouncement}
       </div>
@@ -123,122 +139,135 @@ export function BacklogTable({
         tabIndex={0}
         role="region"
         aria-labelledby={captionId}
-        className="table-wrapper rounded-xl"
+        className="table-wrapper rounded-2xl"
       >
-        <table className="min-w-[880px] w-full border-separate border-spacing-0 text-left text-sm">
+        <table className="w-full min-w-[920px] border-separate border-spacing-0 text-left text-sm">
           <caption
             id={captionId}
-            className="border-b border-slate-800 px-4 py-3 text-left text-sm font-semibold text-slate-200"
+            className="border-b border-zinc-800/80 px-5 py-4 text-left"
           >
-            Backlog & Multi-Storefront Price Comparison ({games.length}{' '}
-            {games.length === 1 ? 'game' : 'games'})
+            <div className="flex items-center justify-between gap-4">
+              <span
+                className="text-xs font-semibold tracking-[0.18em] text-zinc-400 uppercase"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                Library &amp; Store Prices
+              </span>
+              <span className="font-mono text-xs text-zinc-500">
+                {games.length} {games.length === 1 ? 'title' : 'titles'}
+              </span>
+            </div>
           </caption>
 
-          <thead className="bg-slate-900/95 text-xs uppercase tracking-wider text-slate-400">
+          <thead className="bg-[#141418] text-[11px] font-semibold tracking-[0.12em] text-zinc-400 uppercase">
             <tr>
               <th
                 scope="col"
                 aria-sort={sort.key === 'title' ? sort.direction : undefined}
-                className="border-b border-slate-800 font-medium"
+                className="border-b border-zinc-800/80"
               >
                 <button
                   type="button"
                   aria-description="Sortable"
-                  onClick={() => toggleSort('title', 'Game')}
-                  className="sort-header-btn flex w-full items-center px-4 py-3 text-left transition hover:text-white focus-visible:outline-2 focus-visible:outline-indigo-400"
+                  onClick={() => toggleSort('title', 'Title')}
+                  className="ui-btn sort-header-btn flex w-full items-center px-5 py-3.5 text-left hover:text-white focus-visible:outline-2 focus-visible:outline-emerald-400"
                 >
-                  Game
+                  Title
                   <SortIndicator active={sort.key === 'title'} direction={sort.direction} />
                 </button>
               </th>
 
-              <th scope="col" className="border-b border-slate-800 px-3 py-3 font-medium">
+              <th scope="col" className="border-b border-zinc-800/80 px-3 py-3.5">
                 Status
               </th>
 
-              <th scope="col" className="border-b border-slate-800 px-3 py-3 font-medium">
-                Categories
+              <th scope="col" className="border-b border-zinc-800/80 px-3 py-3.5">
+                Tags
               </th>
 
               <th
                 scope="col"
                 aria-sort={sort.key === 'lowest' ? sort.direction : undefined}
-                className="border-b border-slate-800 font-medium"
+                className="border-b border-zinc-800/80"
               >
                 <button
                   type="button"
                   aria-description="Sortable"
                   onClick={() => toggleSort('lowest', 'Best Price')}
-                  className="sort-header-btn flex w-full items-center px-3 py-3 text-left whitespace-nowrap transition hover:text-white focus-visible:outline-2 focus-visible:outline-indigo-400"
+                  className="ui-btn sort-header-btn flex w-full items-center px-3 py-3.5 text-left whitespace-nowrap hover:text-white focus-visible:outline-2 focus-visible:outline-emerald-400"
                 >
-                  Best Price
+                  Best
                   <SortIndicator active={sort.key === 'lowest'} direction={sort.direction} />
                 </button>
               </th>
 
               {storefronts.map((sf) => {
                 const colKey: SortKey = `store:${sf.code}`;
+                const label = SHORT_STORE_LABELS[sf.code] ?? sf.display_name;
                 return (
                   <th
                     key={sf.id}
                     scope="col"
+                    title={sf.display_name}
                     aria-sort={sort.key === colKey ? sort.direction : undefined}
-                    className="border-b border-slate-800 font-medium"
+                    className="border-b border-zinc-800/80"
                   >
                     <button
                       type="button"
                       aria-description="Sortable"
                       onClick={() => toggleSort(colKey, sf.display_name)}
-                      className="sort-header-btn flex w-full items-center px-3 py-3 text-left whitespace-nowrap transition hover:text-white focus-visible:outline-2 focus-visible:outline-indigo-400"
+                      className="ui-btn sort-header-btn flex w-full items-center px-2.5 py-3.5 text-left whitespace-nowrap hover:text-white focus-visible:outline-2 focus-visible:outline-emerald-400"
                     >
-                      {sf.display_name}
+                      {label}
                       <SortIndicator active={sort.key === colKey} direction={sort.direction} />
                     </button>
                   </th>
                 );
               })}
 
-              <th scope="col" className="border-b border-slate-800 px-4 py-3 text-right font-medium">
+              <th scope="col" className="border-b border-zinc-800/80 px-5 py-3.5 text-right">
                 Actions
               </th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-800/80">
+          <tbody className="divide-y divide-zinc-800/60">
             {loading ? (
               <tr>
-                <td colSpan={storefronts.length + 5} className="px-4 py-10 text-center text-slate-400">
-                  Loading local backlog...
+                <td colSpan={storefronts.length + 5} className="px-6 py-14 text-center text-sm text-zinc-500">
+                  Loading library...
                 </td>
               </tr>
             ) : sortedGames.length === 0 ? (
               <tr>
-                <td colSpan={storefronts.length + 5} className="px-4 py-10 text-center text-slate-400">
-                  No games match the current filter. Click <strong>+ Add Game</strong> to search and add one.
+                <td colSpan={storefronts.length + 5} className="px-6 py-16 text-center text-sm text-zinc-500">
+                  Your library view is empty. Use <span className="text-zinc-300">+ Add Game</span> in the top bar to get started.
                 </td>
               </tr>
             ) : (
               sortedGames.map((game) => {
                 const isEditingCats = editingCategoriesGameId === game.id;
                 return (
-                  <tr key={game.id} className="align-middle hover:bg-slate-800/35">
-                    <th scope="row" className="px-4 py-3 font-medium text-white">
+                  <tr key={game.id} className="align-middle transition-colors hover:bg-[#17171b]">
+                    <th scope="row" className="px-5 py-3.5 font-medium text-zinc-100">
                       <div className="flex items-center gap-3">
                         {game.cover_url ? (
                           <img
                             src={game.cover_url}
                             alt=""
-                            className="h-10 w-16 shrink-0 rounded object-cover bg-slate-800"
+                            className="h-10 w-16 shrink-0 rounded-lg bg-zinc-900 object-cover ring-1 ring-zinc-800"
                           />
                         ) : (
-                          <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded bg-slate-800 text-[10px] text-slate-500">
-                            No art
+                          <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded-lg bg-zinc-900 font-mono text-[10px] text-zinc-600 ring-1 ring-zinc-800">
+                            N/A
                           </div>
                         )}
                         <div className="min-w-0">
-                          <div className="truncate max-w-52">{game.title}</div>
+                          <div className="max-w-[215px] truncate text-sm font-medium text-zinc-100" title={game.title}>
+                            {game.title}
+                          </div>
                           {game.release_year && (
-                            <div className="text-xs font-normal text-slate-400">
+                            <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
                               {game.release_year}
                             </div>
                           )}
@@ -246,14 +275,14 @@ export function BacklogTable({
                       </div>
                     </th>
 
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-3.5">
                       <select
                         aria-label={`Status for ${game.title}`}
                         value={game.status}
                         onChange={(e) =>
                           void onStatusChange(game.id, e.target.value as GameStatus)
                         }
-                        className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+                        className="cursor-pointer rounded-lg border border-zinc-800 bg-[#18181d] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:border-zinc-700 focus:border-zinc-500 focus:outline-none"
                       >
                         <option value="backlog">Backlog</option>
                         <option value="playing">Playing</option>
@@ -261,12 +290,12 @@ export function BacklogTable({
                       </select>
                     </td>
 
-                    <td className="px-3 py-3">
-                      <div className="flex flex-wrap items-center gap-1 max-w-48">
+                    <td className="px-3 py-3.5">
+                      <div className="flex max-w-44 flex-wrap items-center gap-1.5">
                         {game.categories.map((cat) => (
                           <span
                             key={cat.id}
-                            className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-200"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-[#17171c] px-2.5 py-0.5 text-[11px] text-zinc-300"
                           >
                             <span
                               className="h-1.5 w-1.5 rounded-full"
@@ -283,7 +312,7 @@ export function BacklogTable({
                             onClick={() =>
                               setEditingCategoriesGameId(isEditingCats ? null : game.id)
                             }
-                            className="rounded-full border border-dashed border-slate-700 px-2 py-0.5 text-[11px] text-slate-400 hover:border-indigo-400 hover:text-indigo-300"
+                            className="ui-chip rounded-full border border-dashed border-zinc-700 px-2.5 py-0.5 text-[11px] text-zinc-400 hover:border-zinc-500 hover:text-white"
                           >
                             {isEditingCats ? 'Done' : '+ Tag'}
                           </button>
@@ -291,7 +320,7 @@ export function BacklogTable({
                       </div>
 
                       {isEditingCats && (
-                        <div className="mt-2 flex flex-wrap gap-1 rounded-lg border border-slate-700 bg-slate-950 p-2">
+                        <div className="mt-2.5 flex flex-wrap gap-1.5 rounded-xl border border-zinc-800 bg-[#0d0d10] p-2.5">
                           {allCategories.map((cat) => {
                             const assigned = game.categories.some((c) => c.id === cat.id);
                             return (
@@ -299,10 +328,10 @@ export function BacklogTable({
                                 key={cat.id}
                                 type="button"
                                 onClick={() => void handleToggleGameCategory(game, cat.id)}
-                                className={`rounded-full px-2 py-0.5 text-[11px] transition ${
+                                className={`ui-chip rounded-full px-2.5 py-0.5 text-[11px] ${
                                   assigned
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                                    ? 'ui-btn-active bg-emerald-600 text-white'
+                                    : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
                                 }`}
                               >
                                 {assigned ? '✓ ' : ''}
@@ -316,20 +345,21 @@ export function BacklogTable({
 
                     <td
                       data-value={game.lowest_price_cents ?? ''}
-                      className="px-3 py-3 tabular-nums whitespace-nowrap"
+                      className="px-3 py-3.5 font-mono text-xs tabular-nums whitespace-nowrap"
                     >
                       {game.lowest_price_cents != null ? (
-                        <span className="inline-flex items-center rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/35">
+                        <span className="inline-flex items-center rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-300">
                           {formatPrice(game.lowest_price_cents)}
                         </span>
                       ) : (
-                        <span className="text-xs text-slate-500">—</span>
+                        <span className="text-zinc-600">N/A</span>
                       )}
                     </td>
 
                     {storefronts.map((sf) => {
                       const price = game.prices[sf.code];
                       const cents = price?.current_price_cents ?? null;
+                      const genuineError = getGenuineError(price?.fetch_error);
                       const isLowest =
                         cents != null &&
                         game.lowest_price_cents != null &&
@@ -339,14 +369,14 @@ export function BacklogTable({
                         <td
                           key={sf.id}
                           data-value={cents ?? ''}
-                          className="px-3 py-3 text-xs tabular-nums whitespace-nowrap"
+                          className="px-2.5 py-3.5 font-mono text-xs tabular-nums whitespace-nowrap"
                         >
                           {cents != null ? (
                             <div
-                              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 ${
+                              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 ${
                                 isLowest
-                                  ? 'bg-emerald-500/15 font-semibold text-emerald-300 ring-1 ring-emerald-500/40'
-                                  : 'text-slate-200'
+                                  ? 'border border-emerald-500/35 bg-emerald-500/10 font-semibold text-emerald-300'
+                                  : 'text-zinc-300'
                               }`}
                             >
                               {price?.store_url ? (
@@ -362,48 +392,54 @@ export function BacklogTable({
                                 <span>{formatPrice(cents)}</span>
                               )}
                               {price && price.discount_percent > 0 && (
-                                <span className="rounded bg-indigo-500/25 px-1 text-[10px] text-indigo-200">
+                                <span className="rounded bg-zinc-800 px-1 py-0.5 text-[10px] text-emerald-300">
                                   -{price.discount_percent}%
                                 </span>
                               )}
                             </div>
-                          ) : (
+                          ) : genuineError ? (
                             <span
-                              title={
-                                price?.fetch_error ??
-                                (sf.platform_family === 'console'
-                                  ? 'Not scraped yet — enable Console Scrapers or click Links'
-                                  : 'No listing found')
-                              }
-                              className={price?.fetch_error ? 'text-amber-400/80' : 'text-slate-600'}
+                              title={genuineError}
+                              aria-label={`${sf.display_name} error: ${genuineError}`}
+                              className="inline-flex items-center justify-center rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-300"
                             >
                               {price?.store_url ? (
                                 <a
                                   href={price.store_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="underline decoration-dotted hover:text-slate-400"
+                                  className="hover:underline"
                                 >
-                                  {price.fetch_error ? '!' : '—'}
+                                  !
                                 </a>
-                              ) : price?.fetch_error ? (
-                                '!'
                               ) : (
-                                '—'
+                                '!'
                               )}
                             </span>
+                          ) : price?.store_url ? (
+                            <a
+                              href={price.store_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Store link set — price not fetched yet"
+                              className="text-zinc-500 underline decoration-dotted hover:text-zinc-300"
+                            >
+                              N/A
+                            </a>
+                          ) : (
+                            <span className="text-zinc-600">N/A</span>
                           )}
                         </td>
                       );
                     })}
 
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => onOpenStoreLinks(game)}
                           title="Set direct console store URLs"
-                          className="rounded px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 hover:text-white"
+                          className="ui-btn rounded-lg border border-zinc-800 bg-[#17171c] px-2.5 py-1.5 text-xs text-zinc-300 hover:border-zinc-700 hover:text-white"
                         >
                           Links
                         </button>
@@ -411,17 +447,18 @@ export function BacklogTable({
                           type="button"
                           disabled={refreshingGameId === game.id}
                           onClick={() => void handleRefreshOne(game.id)}
-                          title="Refresh prices for this game"
-                          className="rounded px-2 py-1 text-xs text-indigo-300 hover:bg-indigo-950/60 hover:text-indigo-200 disabled:opacity-50"
+                          title="Refresh prices for this title"
+                          className="ui-btn rounded-lg border border-zinc-800 bg-[#17171c] px-2.5 py-1.5 text-xs text-zinc-300 hover:border-emerald-500/40 hover:text-emerald-300"
                         >
                           {refreshingGameId === game.id ? '...' : 'Sync'}
                         </button>
                         <button
                           type="button"
                           onClick={() => void onDeleteGame(game.id)}
-                          className="rounded px-2 py-1 text-xs text-rose-400 hover:bg-rose-950/60 hover:text-rose-300"
+                          title="Remove title from backlog"
+                          className="ui-btn rounded-lg border border-zinc-800 bg-[#17171c] px-2.5 py-1.5 text-xs text-rose-400 hover:border-rose-500/40 hover:bg-rose-950/35 hover:text-rose-200"
                         >
-                          Delete
+                          Remove
                         </button>
                       </div>
                     </td>

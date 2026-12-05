@@ -68,7 +68,7 @@ class NintendoScraper(BasePlaywrightScraper):
                     storefront_code=self.storefront_code,
                     current_price_cents=None,
                     store_url=None,
-                    error="No matching Nintendo eShop product found",
+                    error=None,
                 )
             target_url, card_text = card
             card_current, card_regular = extract_prices_from_card_text(card_text)
@@ -107,7 +107,7 @@ class NintendoScraper(BasePlaywrightScraper):
                     storefront_code=self.storefront_code,
                     current_price_cents=None,
                     store_url=None,
-                    error="No matching Nintendo eShop product found",
+                    error=None,
                 )
 
         current_cents, regular_cents, currency = extract_json_ld_offer(page)

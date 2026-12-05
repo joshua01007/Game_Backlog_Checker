@@ -11,22 +11,32 @@ export function CompletionBar({ stats }: CompletionBarProps) {
   return (
     <section
       aria-labelledby={labelId}
-      className="rounded-xl border border-slate-800 bg-slate-900/75 p-5 shadow-sm"
+      className="rounded-2xl border border-zinc-800/80 bg-[#111114] px-6 py-4"
     >
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 id={labelId} className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-            Backlog Completion
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-baseline gap-4">
+          <h2
+            id={labelId}
+            className="text-xs font-semibold tracking-[0.18em] text-zinc-400 uppercase"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Completion
           </h2>
-          <p className="text-xs text-slate-400">
-            {stats.completed_games} completed out of {stats.total_games} tracked{' '}
-            {stats.total_games === 1 ? 'game' : 'games'}
+          <p className="text-xs text-zinc-500">
+            <span className="font-mono text-zinc-300">{stats.completed_games}</span> of{' '}
+            <span className="font-mono text-zinc-300">{stats.total_games}</span>{' '}
+            {stats.total_games === 1 ? 'title' : 'titles'} finished
           </p>
         </div>
-        <div className="flex items-center gap-4 text-xs text-slate-400">
-          <span>Backlog: {stats.backlog_games}</span>
-          <span>Playing: {stats.playing_games}</span>
-          <span className="text-lg font-bold tabular-nums text-emerald-400">
+
+        <div className="flex items-center gap-6 text-xs text-zinc-400">
+          <span className="tracking-wide">
+            Backlog <strong className="ml-1 font-mono font-medium text-zinc-200">{stats.backlog_games}</strong>
+          </span>
+          <span className="tracking-wide">
+            Playing <strong className="ml-1 font-mono font-medium text-zinc-200">{stats.playing_games}</strong>
+          </span>
+          <span className="font-mono text-lg font-semibold tabular-nums text-emerald-400">
             {stats.completion_percent.toFixed(1)}%
           </span>
         </div>
@@ -36,7 +46,7 @@ export function CompletionBar({ stats }: CompletionBarProps) {
         aria-labelledby={labelId}
         max={100}
         value={stats.completion_percent}
-        className="backlog-progress block h-3.5 w-full"
+        className="backlog-progress block h-2.5 w-full"
       />
     </section>
   );

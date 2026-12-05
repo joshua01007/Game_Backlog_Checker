@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from './api/client';
 import { AddGameModal } from './components/AddGameModal';
 import { BacklogTable } from './components/BacklogTable';
+import { BrandLogo } from './components/BrandLogo';
 import { CategorySidebar } from './components/CategorySidebar';
 import { CompletionBar } from './components/CompletionBar';
 import { StoreLinksModal } from './components/StoreLinksModal';
@@ -106,7 +107,7 @@ export function App() {
       if (scrapeAfterSave) {
         const result = await api.refreshPrices(gameId, true);
         setNotice(
-          `Scraped console + PC prices (${result.updated_quotes} storefront slots updated).`
+          `Updated ${result.updated_quotes} storefront slots.`
         );
         if (result.errors.length > 0) {
           setError(result.errors.join(' | '));
@@ -171,11 +172,9 @@ export function App() {
       const result = await api.refreshPrices(gameId, useConsole);
       await refreshView();
       setNotice(
-        `Refreshed ${result.refreshed_games} ${
-          result.refreshed_games === 1 ? 'game' : 'games'
-        } (${result.updated_quotes} storefront slots updated${
-          useConsole ? ', including Playwright console scrapers' : ''
-        }).`
+        `Synced ${result.refreshed_games} ${
+          result.refreshed_games === 1 ? 'title' : 'titles'
+        }${useConsole ? ' (PC + Console)' : ' (PC)'}.`
       );
       if (result.errors.length > 0) {
         setError(result.errors.join(' | '));
@@ -188,54 +187,51 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              ZeBacklog <span className="text-sm font-normal text-indigo-400">Local v0.3</span>
-            </h1>
-            <p className="text-sm text-slate-400">
-              Local PC game backlog tracker & multi-storefront price comparator
-            </p>
-          </div>
+    <div className="min-h-screen w-full bg-[#09090b] text-zinc-100">
+      <div className="flex min-h-screen w-full flex-col gap-6 px-6 py-6 lg:px-10 xl:px-12">
+        <header className="flex flex-wrap items-center justify-between gap-6 border-b border-zinc-800/80 pb-6">
+          <BrandLogo />
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-6">
+            <div className="hidden sm:flex items-center gap-2.5 rounded-full border border-zinc-800/80 bg-[#111114] px-3.5 py-1.5 text-xs text-zinc-400">
               <span
                 className={`h-2 w-2 rounded-full ${health ? 'bg-emerald-400' : 'bg-amber-400'}`}
                 aria-hidden="true"
               />
-              <span className="text-slate-300">
+              <span>
                 {health
-                  ? `SQLite: ${health.database}${health.rawg_configured ? ' • RAWG Ready' : ''}`
+                  ? `${health.database}${health.rawg_configured ? ' • RAWG' : ''}`
                   : 'Connecting...'}
               </span>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-300 select-none">
-              <input
-                type="checkbox"
-                checked={includeConsole}
-                onChange={(e) => setIncludeConsole(e.target.checked)}
-                className="rounded border-slate-700 bg-slate-950 text-indigo-500"
-              />
-              <span>Include Console (Playwright)</span>
-            </label>
+            <button
+              type="button"
+              aria-pressed={includeConsole}
+              onClick={() => setIncludeConsole((prev) => !prev)}
+              title="Include PlayStation, Xbox, and Nintendo eShop Playwright scrapers when refreshing"
+              className={`ui-btn rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                includeConsole
+                  ? 'ui-btn-active border-emerald-500/45 bg-emerald-500/12 text-emerald-300'
+                  : 'border-zinc-800 bg-[#121216] text-zinc-400 hover:border-zinc-700 hover:text-zinc-100'
+              }`}
+            >
+              Console Scrapers: {includeConsole ? 'On' : 'Off'}
+            </button>
 
             <button
               type="button"
               disabled={refreshingAll || stats.total_games === 0}
               onClick={() => void handleRefreshPrices()}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-500 hover:text-white disabled:opacity-50"
+              className="ui-btn rounded-xl border border-zinc-700/80 bg-[#141418] px-4 py-2.5 text-sm font-medium text-zinc-200 hover:border-zinc-500 hover:text-white"
             >
-              {refreshingAll ? 'Refreshing Prices...' : 'Refresh Prices'}
+              {refreshingAll ? 'Refreshing...' : 'Refresh Prices'}
             </button>
 
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500"
+              className="ui-btn-primary rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500"
             >
               + Add Game
             </button>
@@ -245,7 +241,7 @@ export function App() {
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-sm text-rose-200"
+            className="rounded-xl border border-rose-500/35 bg-rose-950/35 px-4 py-3 text-sm text-rose-200"
           >
             {error}
           </div>
@@ -254,7 +250,7 @@ export function App() {
         {notice && (
           <div
             role="status"
-            className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-4 py-2.5 text-xs text-emerald-200"
+            className="rounded-xl border border-emerald-500/35 bg-emerald-950/30 px-4 py-2.5 text-xs text-emerald-300"
           >
             {notice}
           </div>
@@ -262,7 +258,7 @@ export function App() {
 
         <CompletionBar stats={stats} />
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <main className="grid flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[252px_minmax(0,1fr)]">
           <CategorySidebar
             categories={categories}
             totalGamesCount={stats.total_games}
@@ -286,7 +282,7 @@ export function App() {
             onRefreshSingleGame={(id) => handleRefreshPrices(id)}
             onDeleteGame={handleDeleteGame}
           />
-        </div>
+        </main>
       </div>
 
       <AddGameModal
@@ -298,6 +294,7 @@ export function App() {
       />
 
       <StoreLinksModal
+        key={linksModalGame?.id ?? 'closed'}
         game={linksModalGame}
         storefronts={storefronts}
         onClose={() => setLinksModalGame(null)}

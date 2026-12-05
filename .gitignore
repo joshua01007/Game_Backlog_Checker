@@ -17,8 +17,9 @@ frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 
-# OS / Editor
+# OS / Editor / Local Agent Skills
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+.agents/

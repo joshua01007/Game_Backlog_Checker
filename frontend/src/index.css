@@ -1,13 +1,108 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  font-family: var(--font-sans);
+}
+
+/* Interactive button animation system: dimmed at rest, lifted on hover, tactile press on click */
+.ui-btn,
+.ui-chip {
+  cursor: pointer;
+  opacity: 0.78;
+  transition:
+    opacity 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.ui-btn-primary {
+  cursor: pointer;
+  opacity: 0.88;
+  transition:
+    opacity 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.ui-btn:hover:not(:disabled),
+.ui-btn:focus-visible:not(:disabled),
+.ui-chip:hover:not(:disabled),
+.ui-chip:focus-visible:not(:disabled),
+.ui-btn-primary:hover:not(:disabled),
+.ui-btn-primary:focus-visible:not(:disabled) {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.ui-btn:hover:not(:disabled) {
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+.ui-btn-primary:hover:not(:disabled) {
+  box-shadow: 0 8px 22px -6px rgb(16 185 129 / 0.32);
+}
+
+.ui-btn:active:not(:disabled),
+.ui-chip:active:not(:disabled),
+.ui-btn-primary:active:not(:disabled) {
+  opacity: 1;
+  transform: translateY(1px) scale(0.97);
+  transition-duration: 70ms;
+}
+
+.ui-btn:disabled,
+.ui-chip:disabled,
+.ui-btn-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Selected state stays readable without losing hover feedback */
+.ui-btn-active {
+  opacity: 0.94;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn,
+  .ui-chip,
+  .ui-btn-primary {
+    transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  }
+  .ui-btn:hover:not(:disabled),
+  .ui-btn:focus-visible:not(:disabled),
+  .ui-chip:hover:not(:disabled),
+  .ui-chip:focus-visible:not(:disabled),
+  .ui-btn-primary:hover:not(:disabled),
+  .ui-btn-primary:focus-visible:not(:disabled),
+  .ui-btn:active:not(:disabled),
+  .ui-chip:active:not(:disabled),
+  .ui-btn-primary:active:not(:disabled) {
+    transform: none;
+  }
+}
+
 /* Semantic <progress> bar custom styling */
 progress.backlog-progress {
   appearance: none;
   border: 0 solid;
   overflow: clip;
   border-radius: 9999px;
-  background: rgb(30 41 59);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+  background: #1c1c21;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.55);
 }
 
 progress.backlog-progress::-webkit-progress-bar {
@@ -15,21 +110,19 @@ progress.backlog-progress::-webkit-progress-bar {
 }
 
 progress.backlog-progress::-webkit-progress-value {
-  background: linear-gradient(90deg, #6366f1, #10b981);
+  background: linear-gradient(90deg, #52525b 0%, #10b981 55%, #34d399 100%);
   border-radius: 9999px;
-  transition: inline-size 0.35s ease-out;
+  transition: inline-size 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 progress.backlog-progress::-moz-progress-bar {
-  background: linear-gradient(90deg, #6366f1, #10b981);
+  background: linear-gradient(90deg, #52525b 0%, #10b981 55%, #34d399 100%);
   border-radius: 9999px;
-  transition: inline-size 0.35s ease-out;
+  transition: inline-size 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  progress.backlog-progress::-webkit-progress-value {
-    transition: none;
-  }
+  progress.backlog-progress::-webkit-progress-value,
   progress.backlog-progress::-moz-progress-bar {
     transition: none;
   }
@@ -41,8 +134,8 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background-color: rgb(2 6 23 / 0.72);
-  backdrop-filter: blur(3px);
+  background-color: rgb(0 0 0 / 0.78);
+  backdrop-filter: blur(5px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -56,6 +149,25 @@ dialog::backdrop {
 
 th:has(> button.sort-header-btn) {
   padding: 0;
+}
+
+/* Subtle dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0d0d10;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272d;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
 }
 
 /* Visually hidden status region without display: none */
